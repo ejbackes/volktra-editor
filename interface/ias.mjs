@@ -202,6 +202,35 @@ const ADAPTADORES = {
     },
   },
 
+
+  // OpenCode CLI (modelos gratuitos do proprio OpenCode, sem assinatura): pedido pela entrada, andamento em JSON linha a linha.
+  // Agente = --auto (sem janela, aprova as ferramentas). Dados isolados via XDG_* no iniciar.ps1 (o banco do perfil pode ser de outro uso).
+  opencode: {
+    nome: 'OpenCode (gratis)', curto: 'OpenCode', empresa: 'OpenCode', comando: 'opencode', versao: [['--version']],
+    conta: 'modelos gratuitos do OpenCode (sem assinatura)',
+    instalar: 'npm.cmd install -g opencode-ai',
+    entrar: 'opencode auth login',
+    conectado: () => true, // modelo gratis nao pede login
+    modelos: { 'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1 Flash (gratis)', 'opencode/big-pickle': 'Big Pickle (gratis)',
+      'opencode/muse-ember-1.1-free': 'Muse Ember 1.1 (gratis)', 'opencode/nemotron-3.5-super-vl-free': 'Nemotron Super VL (gratis, ve imagens)' },
+    esforcos: { '': 'Padrao do modelo' },
+    esforcoOk: () => false,
+    args(modo, { modelo }) {
+      return ['run', '--format', 'json', ...(modo === 'agente' ? ['--auto'] : []),
+        '-m', modelo || 'opencode/deepseek-v4.1-flash-free', '--title', 'VolktraEditor'];
+    },
+    preambulo: true,
+    ler(j, s) {
+      const ev = [], parte = j.part || {};
+      if (j.type === 'step_start') ev.push({ tipo: 'init', modelo: '' });
+      if (j.type === 'text' && String(parte.text || '').trim()) ev.push({ tipo: 'mensagem', texto: String(parte.text).trim() });
+      if (j.type === 'tool_use') ev.push({ tipo: 'ferramenta', ...normalizarFerramenta(parte.tool || 'ferramenta', parte.state?.input || {}) });
+      if (j.type === 'error') ev.push({ tipo: 'erro', texto: j.error?.data?.message || j.error?.message || 'O OpenCode parou com erro.' });
+      if (j.type === 'step_finish' && parte.tokens) ev.push({ tipo: 'tokens', ...tk(parte.tokens.input, parte.tokens.output, parte.tokens.cache?.read) });
+      return ev;
+    },
+  },
+
   // Antigravity CLI (Google, comando "agy"): pedido pela entrada em stream-json ({"event":"user",...}), andamento em stream-json.
   // Agente = --dangerously-skip-permissions (no modo sem janela o agy pula toda ação que pediria aprovação e ninguém aprova).
   antigravity: {
